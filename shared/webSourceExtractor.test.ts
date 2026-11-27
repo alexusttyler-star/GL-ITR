@@ -25,7 +25,17 @@ test('validatePublicWebUrl rejects local, private, metadata, and non-HTTP URLs',
   assert.equal(validatePublicWebUrl('http://10.0.0.5/internal').valid, false);
   assert.equal(validatePublicWebUrl('file:///etc/passwd').valid, false);
   assert.equal(validatePublicWebUrl('https://user:pass@example.com/').valid, false);
+  assert.equal(validatePublicWebUrl('https://example.com:8443/feed').valid, false);
   assert.equal(isPrivateOrLocalIp('::1'), true);
+  assert.equal(isPrivateOrLocalIp('::ffff:7f00:1'), true);
+  assert.equal(isPrivateOrLocalIp('::ffff:127.0.0.1'), true);
+  assert.equal(isPrivateOrLocalIp('fc00::1'), true);
+  assert.equal(isPrivateOrLocalIp('fe80::1'), true);
+  assert.equal(isPrivateOrLocalIp('ff02::1'), true);
+  assert.equal(isPrivateOrLocalIp('2001:db8::1'), true);
+  assert.equal(isPrivateOrLocalIp('2606:4700:4700::1111'), false);
+  assert.equal(isPrivateOrLocalIp('192.0.2.10'), true);
+  assert.equal(isPrivateOrLocalIp('198.18.0.1'), true);
   assert.equal(isPrivateOrLocalIp('172.20.1.5'), true);
   assert.equal(isPrivateOrLocalIp('93.184.216.34'), false);
 });

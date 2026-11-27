@@ -3,6 +3,7 @@ import type {
   PublicGlobalSource,
   RssReviewQueueItem,
 } from './types';
+import { validatePublicWebUrl } from './webSourceExtractor';
 
 export interface ParsedFeedItem {
   guid: string;
@@ -202,38 +203,76 @@ export function sanitizeSourceForPublicReader(source: GlobalSourceRecord): Publi
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (full, entity: string) => {
+      const codePoint = entity.toLowerCase().startsWith('x')
+        ? Number.parseInt(entity.slice(1), 16)
+        : Number.parseInt(entity, 10);
+      return Number.isInteger(codePoint) && codePoint > 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : full;
+    })
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&apos;|&#39;/g, "'")
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 function extractXmlTag(block: string, tagName: string): string {
-  const match = block.match(new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'i'));
+  const match = block.match(
+    new RegExp('<' + tagName + '[^>]*>([\\s\\S]*?)</' + tagName + '>', 'i')
+  );
   return match ? decodeXmlEntities(match[1]) : '';
 }
 
-export function parseRssOrAtomFeed(xmlText: string): ParsedFeedItem[] {
+function safeFeedItemLink(rawLink: string, baseUrl?: string): string {
+  if (!rawLink.trim()) return '';
+  try {
+    const candidate = baseUrl ? new URL(rawLink.trim(), baseUrl).toString() : rawLink.trim();
+    const check = validatePublicWebUrl(candidate);
+    return check.valid && check.normalizedUrl ? check.normalizedUrl : '';
+  } catch {
+    return '';
+  }
+}
+
+function safePublishedAt(rawDate: string): string {
+  if (!rawDate.trim()) return '';
+  const time = Date.parse(rawDate);
+  return Number.isFinite(time) ? new Date(time).toISOString() : '';
+}
+
+function readAtomAlternateLink(rawEntry: string): string {
+  const links = Array.from(rawEntry.matchAll(/<link\b([^>]*)\/?>/gi));
+  const alternate =
+    links.find((match) => {
+      const rel = match[1].match(/\brel=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      return !rel || rel === 'alternate';
+    }) ?? links[0];
+  return alternate?.[1].match(/\bhref=["']([^"']+)["']/i)?.[1] ?? '';
+}
+
+export function parseRssOrAtomFeed(xmlText: string, baseUrl?: string): ParsedFeedItem[] {
   const items: ParsedFeedItem[] = [];
   const rssMatches = xmlText.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) ?? [];
   for (const raw of rssMatches) {
-    const title = extractXmlTag(raw, 'title');
-    const link = extractXmlTag(raw, 'link');
-    const guid = extractXmlTag(raw, 'guid') || link || title;
-    const summary =
-      extractXmlTag(raw, 'description') || extractXmlTag(raw, 'content:encoded') || '';
+    const title = extractXmlTag(raw, 'title').slice(0, 300);
+    const link = safeFeedItemLink(extractXmlTag(raw, 'link'), baseUrl).slice(0, 2048);
+    const guid = (extractXmlTag(raw, 'guid') || link || title).slice(0, 512);
+    // A description is a short bibliographic synopsis. Full-content extensions
+    // such as content:encoded are intentionally ignored.
+    const summary = extractXmlTag(raw, 'description').slice(0, 360);
     const pubDate = extractXmlTag(raw, 'pubDate') || extractXmlTag(raw, 'dc:date');
     if (title || link) {
       items.push({
         guid,
         title: title || 'Untitled Update',
         link,
-        summary: summary.slice(0, 360),
-        publishedAt: pubDate ? new Date(pubDate).toISOString() : new Date().toISOString(),
+        summary,
+        publishedAt: safePublishedAt(pubDate),
       });
     }
   }
@@ -242,19 +281,20 @@ export function parseRssOrAtomFeed(xmlText: string): ParsedFeedItem[] {
 
   const atomMatches = xmlText.match(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi) ?? [];
   for (const raw of atomMatches) {
-    const title = extractXmlTag(raw, 'title');
-    const hrefMatch = raw.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
-    const link = hrefMatch ? decodeXmlEntities(hrefMatch[1]) : extractXmlTag(raw, 'link');
-    const guid = extractXmlTag(raw, 'id') || link || title;
-    const summary = extractXmlTag(raw, 'summary') || extractXmlTag(raw, 'content') || '';
+    const title = extractXmlTag(raw, 'title').slice(0, 300);
+    const rawLink = readAtomAlternateLink(raw) || extractXmlTag(raw, 'link');
+    const link = safeFeedItemLink(decodeXmlEntities(rawLink), baseUrl).slice(0, 2048);
+    const guid = (extractXmlTag(raw, 'id') || link || title).slice(0, 512);
+    // Atom <content> may contain a complete chapter; only the summary field is read.
+    const summary = extractXmlTag(raw, 'summary').slice(0, 360);
     const updated = extractXmlTag(raw, 'updated') || extractXmlTag(raw, 'published');
     if (title || link) {
       items.push({
         guid,
         title: title || 'Untitled Atom Entry',
         link,
-        summary: summary.slice(0, 360),
-        publishedAt: updated ? new Date(updated).toISOString() : new Date().toISOString(),
+        summary,
+        publishedAt: safePublishedAt(updated),
       });
     }
   }

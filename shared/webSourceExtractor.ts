@@ -32,11 +32,15 @@ export function decodeHtmlEntities(input: string): string {
   return input.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (full, entity: string) => {
     if (entity.startsWith('#x') || entity.startsWith('#X')) {
       const code = Number.parseInt(entity.slice(2), 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : full;
+      return Number.isSafeInteger(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : full;
     }
     if (entity.startsWith('#')) {
       const code = Number.parseInt(entity.slice(1), 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : full;
+      return Number.isSafeInteger(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : full;
     }
     return NAMED_ENTITIES[entity] ?? full;
   });
@@ -46,33 +50,96 @@ export function isPrivateOrLocalIp(ip: string): boolean {
   const normalized = ip.trim().toLowerCase();
   if (!normalized) return true;
 
-  // Handle IPv4-mapped IPv6 addresses like ::ffff:127.0.0.1
-  const v4Mapped = normalized.startsWith('::ffff:') ? normalized.slice(7) : normalized;
+  const isPrivateIpv4 = (address: string): boolean | null => {
+    const parts = address.split('.');
+    if (parts.length !== 4 || !parts.every((part) => /^\d+$/.test(part))) return null;
+    const octets = parts.map((part) => Number(part));
+    if (octets.some((octet) => octet < 0 || octet > 255)) return true;
 
+    const [a, b, c] = octets;
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) || // carrier-grade NAT
+      (a === 169 && b === 254) || // link-local / cloud metadata
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 0 && c === 0) || // IETF protocol assignments
+      (a === 192 && b === 0 && c === 2) || // documentation
+      (a === 192 && b === 88 && c === 99) || // deprecated 6to4 relay
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) || // benchmarking
+      (a === 198 && b === 51 && c === 100) || // documentation
+      (a === 203 && b === 0 && c === 113) || // documentation
+      a >= 224 // multicast and reserved
+    );
+  };
+
+  const v4Result = isPrivateIpv4(normalized);
+  if (v4Result !== null) return v4Result;
+  if (!normalized.includes(':')) return /^[\d.]+$/.test(normalized);
+
+  // Convert an IPv6 address to eight 16-bit groups. A malformed or scoped
+  // address fails closed because its routing scope cannot be classified here.
+  if (normalized.includes('%')) return true;
+  let ipv6 = normalized;
+  if (ipv6.includes('.')) {
+    const lastColon = ipv6.lastIndexOf(':');
+    const suffix = ipv6.slice(lastColon + 1);
+    if (lastColon < 0 || isPrivateIpv4(suffix) === null) return true;
+    const octets = suffix.split('.').map(Number);
+    const high = ((octets[0] << 8) | octets[1]).toString(16);
+    const low = ((octets[2] << 8) | octets[3]).toString(16);
+    ipv6 = ipv6.slice(0, lastColon + 1) + high + ':' + low;
+  }
+
+  const compressionIndex = ipv6.indexOf('::');
+  if (compressionIndex !== ipv6.lastIndexOf('::')) return true;
+  const compressed = compressionIndex >= 0;
+  const leftText = compressed ? ipv6.slice(0, compressionIndex) : ipv6;
+  const rightText = compressed ? ipv6.slice(compressionIndex + 2) : '';
+  const left = leftText ? leftText.split(':') : [];
+  const right = rightText ? rightText.split(':') : [];
+  const zeroCount = 8 - left.length - right.length;
+  if ((!compressed && zeroCount !== 0) || (compressed && zeroCount < 1)) return true;
+  const groups = [...left, ...(compressed ? Array(zeroCount).fill('0') : []), ...right];
+  if (groups.length !== 8 || groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return true;
+
+  const words = groups.map((group) => Number.parseInt(group, 16));
   if (
-    v4Mapped === '::1' ||
-    v4Mapped === '::' ||
-    v4Mapped.startsWith('fe80:') ||
-    v4Mapped.startsWith('fc') ||
-    v4Mapped.startsWith('fd')
+    words.every((word) => word === 0) ||
+    (words.slice(0, 7).every((word) => word === 0) && words[7] === 1)
   ) {
-    return true;
+    return true; // unspecified and loopback
   }
 
-  const ipv4Parts = v4Mapped.split('.');
-  if (ipv4Parts.length === 4 && ipv4Parts.every((p) => /^\d+$/.test(p))) {
-    const octets = ipv4Parts.map((p) => Number(p));
-    if (octets.some((o) => o < 0 || o > 255)) return true;
-    const [a, b] = octets;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true; // link-local / cloud metadata 169.254.169.254
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-    if (a >= 224) return true; // multicast / reserved
+  const mappedIpv4 = words.slice(0, 5).every((word) => word === 0) && words[5] === 0xffff;
+  if (mappedIpv4) {
+    const address = [
+      words[6] >> 8,
+      words[6] & 0xff,
+      words[7] >> 8,
+      words[7] & 0xff,
+    ].join('.');
+    return isPrivateIpv4(address) ?? true;
   }
 
-  return false;
+  // IPv4-compatible addresses are deprecated and should not be used for a
+  // public web fetch. Reject them even when their embedded IPv4 is public.
+  if (words.slice(0, 6).every((word) => word === 0)) return true;
+
+  const first = words[0];
+  const second = words[1];
+  const isUniqueLocal = (first & 0xfe00) === 0xfc00; // fc00::/7
+  const isLinkLocal = (first & 0xffc0) === 0xfe80; // fe80::/10
+  const isMulticast = (first & 0xff00) === 0xff00; // ff00::/8
+  const isGlobalUnicast = first >= 0x2000 && first <= 0x3fff;
+  const isSpecialPurpose =
+    (first === 0x2001 && second <= 0x01ff) || // IETF special-purpose / transition ranges
+    (first === 0x2001 && second === 0x0db8) || // documentation
+    first === 0x2002; // 6to4 embeds an IPv4 address
+
+  return !isGlobalUnicast || isUniqueLocal || isLinkLocal || isMulticast || isSpecialPurpose;
 }
 
 export function validatePublicWebUrl(rawUrl: string): {
@@ -102,6 +169,11 @@ export function validatePublicWebUrl(rawUrl: string): {
 
   if (parsed.username || parsed.password) {
     return { valid: false, error: 'URLs containing embedded credentials are not allowed.' };
+  }
+
+  const expectedPort = parsed.protocol === 'https:' ? '443' : '80';
+  if (parsed.port && parsed.port !== expectedPort) {
+    return { valid: false, error: 'Only the standard HTTP and HTTPS ports are supported.' };
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
