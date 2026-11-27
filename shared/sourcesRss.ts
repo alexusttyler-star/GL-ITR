@@ -3,6 +3,7 @@ import type {
   PublicGlobalSource,
   RssReviewQueueItem,
 } from './types';
+import { validatePublicWebUrl } from './webSourceExtractor';
 
 export interface ParsedFeedItem {
   guid: string;
@@ -48,7 +49,7 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
   return [
     {
       id: 'src-project-gutenberg',
-      name: 'Project Gutenberg Public Domain',
+      name: 'Project Gutenberg Catalog (Work Rights Vary)',
       canonicalUrl: 'https://www.gutenberg.org',
       continentRegion: 'North America & Global',
       country: 'United States',
@@ -57,11 +58,11 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       category: 'Historical & Philosophy',
       feedOrApiUrl: 'https://www.gutenberg.org/cache/epub/feeds/today.rss',
       sourceType: 'rss',
-      rightsHolder: 'Public Domain Works',
-      licenseReference: 'PD-US-GLOBAL Public Domain Heritage',
-      permissionStatus: 'authorized',
-      permissionMode: 'licensed-translation',
-      permittedOperations: ['metadata', 'rss-monitor', 'chapter-translation'],
+      rightsHolder: 'Varies by work',
+      licenseReference: 'Work-level public-domain or license verification required',
+      permissionStatus: 'pending-review',
+      permissionMode: 'catalog-only',
+      permittedOperations: ['metadata', 'outbound-link'],
       lastCheckedAt: nowIso,
       avgResponseMs: 240,
       successRatePct: 99,
@@ -72,14 +73,14 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       pollIntervalMinutes: 360,
       isEnabled: true,
       healthStatus: 'healthy',
-      description: 'Verified public-domain classic literature archive eligible for full translation.',
-      notes: 'Public-domain verified.',
+      description: 'Official literature catalog; review source and work-level terms before ingestion.',
+      notes: 'Catalog and outbound links only until rights and source terms are documented.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
     {
       id: 'src-aozora-bunko',
-      name: 'Aozora Bunko Digital Library',
+      name: 'Aozora Bunko Literary Catalog (Work Rights Vary)',
       canonicalUrl: 'https://www.aozora.gr.jp',
       continentRegion: 'East Asia',
       country: 'Japan',
@@ -88,11 +89,11 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       category: 'Historical & Philosophy',
       feedOrApiUrl: 'https://www.aozora.gr.jp/index_pages/whatsnew.rdf',
       sourceType: 'rss',
-      rightsHolder: 'Aozora Bunko Public Domain Archive',
-      licenseReference: 'JP-PD-1970+ Public Domain Registry',
-      permissionStatus: 'authorized',
-      permissionMode: 'licensed-translation',
-      permittedOperations: ['metadata', 'rss-monitor', 'chapter-translation'],
+      rightsHolder: 'Varies by work',
+      licenseReference: 'Work-level public-domain or license verification required',
+      permissionStatus: 'pending-review',
+      permissionMode: 'catalog-only',
+      permittedOperations: ['metadata', 'outbound-link'],
       lastCheckedAt: nowIso,
       avgResponseMs: 310,
       successRatePct: 98,
@@ -103,14 +104,14 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       pollIntervalMinutes: 360,
       isEnabled: true,
       healthStatus: 'healthy',
-      description: 'Japanese public-domain literary digital library and classic short works.',
-      notes: 'Only select PD-verified works.',
+      description: 'Official Japanese literature catalog; review source and work-level terms before ingestion.',
+      notes: 'Catalog and outbound links only until rights and source terms are documented.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
     {
       id: 'src-wikisource-zh',
-      name: 'Chinese Wikisource Classical Texts',
+      name: 'Chinese Wikisource Catalog (Work Licenses Vary)',
       canonicalUrl: 'https://zh.wikisource.org',
       continentRegion: 'East Asia',
       country: 'Global Chinese Heritage',
@@ -119,11 +120,11 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       category: 'Historical & Philosophy',
       feedOrApiUrl: 'https://zh.wikisource.org/w/api.php?action=feedrecentchanges&feedformat=atom',
       sourceType: 'atom',
-      rightsHolder: 'Wikimedia Foundation / Public Domain',
-      licenseReference: 'CC-BY-SA-4.0 / Ancient Public Domain',
-      permissionStatus: 'authorized',
-      permissionMode: 'authorized-updates',
-      permittedOperations: ['metadata', 'rss-monitor'],
+      rightsHolder: 'Wikimedia contributors; varies by work',
+      licenseReference: 'Work-level license and attribution verification required',
+      permissionStatus: 'pending-review',
+      permissionMode: 'catalog-only',
+      permittedOperations: ['metadata', 'outbound-link'],
       lastCheckedAt: nowIso,
       avgResponseMs: 195,
       successRatePct: 100,
@@ -134,8 +135,8 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       pollIntervalMinutes: 240,
       isEnabled: true,
       healthStatus: 'healthy',
-      description: 'Open collaborative repository of classical Chinese texts and historical annals.',
-      notes: 'Authorized update metadata checks.',
+      description: 'Open catalog of classical texts; review each work license and attribution before ingestion.',
+      notes: 'Catalog and outbound links only until source terms and work-level rights are documented.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
@@ -202,38 +203,75 @@ export function sanitizeSourceForPublicReader(source: GlobalSourceRecord): Publi
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (full, entity: string) => {
+      const codePoint = entity.toLowerCase().startsWith('x')
+        ? Number.parseInt(entity.slice(1), 16)
+        : Number.parseInt(entity, 10);
+      return Number.isInteger(codePoint) && codePoint > 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : full;
+    })
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&apos;|&#39;/g, "'")
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 function extractXmlTag(block: string, tagName: string): string {
-  const match = block.match(new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'i'));
+  const match = block.match(
+    new RegExp('<' + tagName + '[^>]*>([\\s\\S]*?)</' + tagName + '>', 'i')
+  );
   return match ? decodeXmlEntities(match[1]) : '';
 }
 
-export function parseRssOrAtomFeed(xmlText: string): ParsedFeedItem[] {
+function safeFeedItemLink(rawLink: string, baseUrl?: string): string {
+  if (!rawLink.trim()) return '';
+  try {
+    const candidate = baseUrl ? new URL(rawLink.trim(), baseUrl).toString() : rawLink.trim();
+    const check = validatePublicWebUrl(candidate);
+    return check.valid && check.normalizedUrl ? check.normalizedUrl : '';
+  } catch {
+    return '';
+  }
+}
+
+function safePublishedAt(rawDate: string): string {
+  if (!rawDate.trim()) return '';
+  const time = Date.parse(rawDate);
+  return Number.isFinite(time) ? new Date(time).toISOString() : '';
+}
+
+function readAtomAlternateLink(rawEntry: string): string {
+  const links = Array.from(rawEntry.matchAll(/<link\b([^>]*)\/?>/gi));
+  const alternate =
+    links.find((match) => {
+      const rel = match[1].match(/\brel=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      return !rel || rel === 'alternate';
+    }) ?? links[0];
+  return alternate?.[1].match(/\bhref=["']([^"']+)["']/i)?.[1] ?? '';
+}
+
+export function parseRssOrAtomFeed(xmlText: string, baseUrl?: string): ParsedFeedItem[] {
   const items: ParsedFeedItem[] = [];
   const rssMatches = xmlText.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) ?? [];
   for (const raw of rssMatches) {
-    const title = extractXmlTag(raw, 'title');
-    const link = extractXmlTag(raw, 'link');
-    const guid = extractXmlTag(raw, 'guid') || link || title;
-    const summary =
-      extractXmlTag(raw, 'description') || extractXmlTag(raw, 'content:encoded') || '';
+    const title = extractXmlTag(raw, 'title').slice(0, 300);
+    const link = safeFeedItemLink(extractXmlTag(raw, 'link'), baseUrl).slice(0, 2048);
+    const guid = (extractXmlTag(raw, 'guid') || link || title).slice(0, 512);
+    // Feed descriptions may contain excerpts or full chapters. Keep this queue
+    // strictly bibliographic and leave the compatibility summary field empty.
     const pubDate = extractXmlTag(raw, 'pubDate') || extractXmlTag(raw, 'dc:date');
     if (title || link) {
       items.push({
         guid,
         title: title || 'Untitled Update',
         link,
-        summary: summary.slice(0, 360),
-        publishedAt: pubDate ? new Date(pubDate).toISOString() : new Date().toISOString(),
+        summary: '',
+        publishedAt: safePublishedAt(pubDate),
       });
     }
   }
@@ -242,19 +280,20 @@ export function parseRssOrAtomFeed(xmlText: string): ParsedFeedItem[] {
 
   const atomMatches = xmlText.match(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi) ?? [];
   for (const raw of atomMatches) {
-    const title = extractXmlTag(raw, 'title');
-    const hrefMatch = raw.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
-    const link = hrefMatch ? decodeXmlEntities(hrefMatch[1]) : extractXmlTag(raw, 'link');
-    const guid = extractXmlTag(raw, 'id') || link || title;
-    const summary = extractXmlTag(raw, 'summary') || extractXmlTag(raw, 'content') || '';
+    const title = extractXmlTag(raw, 'title').slice(0, 300);
+    const rawLink = readAtomAlternateLink(raw) || extractXmlTag(raw, 'link');
+    const link = safeFeedItemLink(decodeXmlEntities(rawLink), baseUrl).slice(0, 2048);
+    const guid = (extractXmlTag(raw, 'id') || link || title).slice(0, 512);
+    // Atom summaries/content can reproduce protected text; retain bibliographic
+    // fields only and leave the compatibility summary field empty.
     const updated = extractXmlTag(raw, 'updated') || extractXmlTag(raw, 'published');
     if (title || link) {
       items.push({
         guid,
         title: title || 'Untitled Atom Entry',
         link,
-        summary: summary.slice(0, 360),
-        publishedAt: updated ? new Date(updated).toISOString() : new Date().toISOString(),
+        summary: '',
+        publishedAt: safePublishedAt(updated),
       });
     }
   }

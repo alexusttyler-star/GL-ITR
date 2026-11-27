@@ -4624,6 +4624,28 @@ export class JsonFileRepository implements DataRepository {
     return db.rssReviewQueue;
   }
 
+  private sanitizeRssReviewQueue(
+    db: DatabaseSchema,
+    queue: RssReviewQueueItem[]
+  ): boolean {
+    const sourceModes = new Map(
+      this.ensureGlobalSources(db).map((source) => [source.id, source.permissionMode])
+    );
+    let changed = false;
+    for (const item of queue) {
+      if (item.summary) {
+        item.summary = '';
+        changed = true;
+      }
+      const currentMode = sourceModes.get(item.sourceId);
+      if (currentMode && item.permissionMode !== currentMode) {
+        item.permissionMode = currentMode;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   async listGlobalSources(): Promise<GlobalSourceRecord[]> {
     const db = await this.load();
     return [...this.ensureGlobalSources(db)];
@@ -4768,10 +4790,17 @@ export class JsonFileRepository implements DataRepository {
     reviewQueue: RssReviewQueueItem[];
   }> {
     const db = await this.load();
+    const sources = this.ensureGlobalSources(db);
+    const reviewQueue = this.ensureRssReviewQueue(db);
+    if (this.sanitizeRssReviewQueue(db, reviewQueue)) {
+      // One-time compatibility cleanup for feed descriptions or chapter-like
+      // text stored by earlier parser versions.
+      await this.persist(db);
+    }
     return {
-      sources: [...this.ensureGlobalSources(db)],
+      sources: [...sources],
       logs: [...this.ensureRssLogs(db)],
-      reviewQueue: [...this.ensureRssReviewQueue(db)],
+      reviewQueue: [...reviewQueue],
     };
   }
 
@@ -4812,15 +4841,14 @@ export class JsonFileRepository implements DataRepository {
     source.updatedAt = nowIso;
 
     const queue = this.ensureRssReviewQueue(db);
+    this.sanitizeRssReviewQueue(db, queue);
     let newCount = 0;
     let duplicateCount = 0;
 
     if (params.ok && params.parsedItems && params.parsedItems.length > 0) {
-      // Strictly respect permission boundaries: catalog-only or non-authorized sources never store chapter content
-      const sanitizedParsed =
-        source.permissionMode === 'catalog-only' || source.permissionStatus !== 'authorized'
-          ? params.parsedItems.map((it) => ({ ...it, summary: 'Metadata link only (Catalog Only mode).' }))
-          : params.parsedItems;
+      // The RSS queue stores bibliographic fields only, regardless of source
+      // mode. Feed summaries and descriptions may contain protected text.
+      const sanitizedParsed = params.parsedItems.map((item) => ({ ...item, summary: '' }));
       const filtered = filterNewFeedItems(source, sanitizedParsed, queue, nowIso);
       newCount = filtered.newItems.length;
       duplicateCount = filtered.duplicateCount;
@@ -4869,11 +4897,13 @@ export class JsonFileRepository implements DataRepository {
     decision: 'dismiss' | 'queue-for-translation';
   }): Promise<{ item: RssReviewQueueItem; createdRequest?: NovelRequest }> {
     const db = await this.load();
+    const sources = this.ensureGlobalSources(db);
     const queue = this.ensureRssReviewQueue(db);
+    this.sanitizeRssReviewQueue(db, queue);
     const item = queue.find((q) => q.id === params.itemId);
     if (!item) throw new Error('RSS review item not found.');
 
-    const source = this.ensureGlobalSources(db).find((s) => s.id === item.sourceId);
+    const source = sources.find((s) => s.id === item.sourceId);
 
     if (params.decision === 'dismiss') {
       item.status = 'dismissed';
@@ -4917,7 +4947,7 @@ export class JsonFileRepository implements DataRepository {
       id: reqId,
       title: item.title,
       author: source.rightsHolder || source.name,
-      summary: item.summary || `Licensed RSS update from ${source.name}.`,
+      summary: `Catalog link from ${source.name}; full text is not stored by RSS monitoring.`,
       coverArtUrl: 'preset:botanical-codex',
       sourceLanguage: source.language,
       category: source.category,
@@ -4934,7 +4964,7 @@ export class JsonFileRepository implements DataRepository {
           id: `${reqId}-src-1`,
           chapterNumber: 1,
           title: item.title,
-          rawText: item.summary || `Authorized link: ${item.link}`,
+          rawText: `Catalog link only: ${item.link || source.canonicalUrl}`,
         },
       ],
       translatedChapters: [],
