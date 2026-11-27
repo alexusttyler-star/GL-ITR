@@ -293,7 +293,14 @@ test('Phases 3–4 Admin APIs: permission checks, library edits/soft-remove/rest
     // Unrelated user cannot submit requester clarification
     const forbiddenRespond = await reqJson(ctx.baseUrl, `/api/requests/${reqCreated.id}/respond-info`, {
       method: 'POST',
-      user: { uid: 'other-user-uid', email: 'other@glitr.test', name: 'Other Reader' },
+      user: {
+        uid: 'other-user-uid',
+        email: 'other@glitr.test',
+        emailVerified: true,
+        name: 'Other Reader',
+        picture: null,
+        signInProvider: 'password',
+      },
       body: { responseNote: 'Trying to hijack submission' },
     });
     assert.equal(forbiddenRespond.status, 403);
