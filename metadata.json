@@ -1,0 +1,6 @@
+{
+  "name": "GLITR Reader",
+  "description": "Multilingual AI-assisted novel reader for reading authorized sources, comparing paragraph-by-paragraph translations, and managing personal glossaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

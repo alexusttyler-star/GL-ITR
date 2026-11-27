@@ -1,0 +1,533 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "User-scoped profile metadata and reading milestone summary for authenticated readers.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "profileStatusTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "profileStatusLevel": {
+          "type": "integer"
+        },
+        "chaptersCompleted": {
+          "type": "integer"
+        },
+        "currentStreak": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "providerId",
+        "profileStatusTitle",
+        "profileStatusLevel",
+        "chaptersCompleted",
+        "currentStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII metadata for the authenticated user (email and verification status).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "emailVerified", "createdAt", "updatedAt"]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Exact reading-position bookmark synchronized across sessions and devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterNumber": {
+          "type": "integer"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "paragraphId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "paragraphIndex": {
+          "type": "integer"
+        },
+        "paragraphOffsetRatio": {
+          "type": "number"
+        },
+        "scrollY": {
+          "type": "number"
+        },
+        "scrollRatio": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "bookId",
+        "bookTitle",
+        "chapterId",
+        "chapterNumber",
+        "chapterTitle",
+        "paragraphId",
+        "paragraphIndex",
+        "paragraphOffsetRatio",
+        "scrollY",
+        "scrollRatio",
+        "title",
+        "excerpt",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserReadingState": {
+      "title": "UserReadingState",
+      "description": "Per-book automatic reading progress synchronized for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterNumber": {
+          "type": "integer"
+        },
+        "paragraphIndex": {
+          "type": "integer"
+        },
+        "percentComplete": {
+          "type": "number"
+        },
+        "lastReadAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "bookId",
+        "chapterId",
+        "chapterNumber",
+        "paragraphIndex",
+        "percentComplete",
+        "lastReadAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Personal reading preferences, settings, and milestone tracking state for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredReadingLanguage": {
+          "type": "string",
+          "enum": ["en", "zh", "ja", "ko", "es", "fr", "de", "vi", "id", "ms", "th", "hi", "ta", "bn", "sa", "tl", "fa", "tr", "ar", "yo", "ha", "tw", "kk", "mn", "zu", "sn", "pl", "uk", "my", "bo", "ne", "dz", "am", "so", "om"]
+        },
+        "preferredTranslationLanguage": {
+          "type": "string",
+          "enum": ["en", "zh", "ja", "ko", "es", "fr", "de", "vi", "id", "ms", "th", "hi", "ta", "bn", "sa", "tl", "fa", "tr", "ar", "yo", "ha", "tw", "kk", "mn", "zu", "sn", "pl", "uk", "my", "bo", "ne", "dz", "am", "so", "om"]
+        },
+        "translationStyle": {
+          "type": "string",
+          "enum": ["natural", "literary", "literal", "concise"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "sepia", "dark"]
+        },
+        "fontSize": {
+          "type": "integer"
+        },
+        "lineHeight": {
+          "type": "number"
+        },
+        "paragraphSpacing": {
+          "type": "string",
+          "enum": ["compact", "comfortable", "relaxed"]
+        },
+        "scrollBehavior": {
+          "type": "string",
+          "enum": ["smooth", "instant"]
+        },
+        "autoResumeScroll": {
+          "type": "boolean"
+        },
+        "autoScrollSpeed": {
+          "type": "string",
+          "enum": ["off", "slow", "medium", "fast"]
+        },
+        "readingStyle": {
+          "type": "string",
+          "enum": ["vertical", "infinite-scroll", "ltr", "rtl", "bottom-to-top"]
+        },
+        "readingWidth": {
+          "type": "string",
+          "enum": ["narrow", "standard", "wide"]
+        },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["serif", "sans"]
+        },
+        "defaultDisplayMode": {
+          "type": "string",
+          "enum": ["original", "side-by-side", "bilingual", "original-above", "translation-above", "translated"]
+        },
+        "activeProviderId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "showGlossaryHints": {
+          "type": "boolean"
+        },
+        "completedChapterKeys": {
+          "type": "array"
+        },
+        "activeDates": {
+          "type": "array"
+        },
+        "currentStreak": {
+          "type": "integer"
+        },
+        "longestStreak": {
+          "type": "integer"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "unlockedBadgeDates": {
+          "type": "object"
+        },
+        "readerLayoutMode": {
+          "type": "string",
+          "enum": ["scroll", "paginated"]
+        },
+        "pageTurnDirection": {
+          "type": "string",
+          "enum": ["ltr", "rtl", "bottom-to-top"]
+        },
+        "textDirection": {
+          "type": "string",
+          "enum": ["auto", "ltr", "rtl"]
+        },
+        "writingMode": {
+          "type": "string",
+          "enum": ["horizontal-tb", "vertical-rl"]
+        },
+        "accessibility": {
+          "type": "object"
+        },
+        "adultContentGate": {
+          "type": "object"
+        },
+        "disablePersonalization": {
+          "type": "boolean"
+        },
+        "hiddenTagIds": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "preferredReadingLanguage",
+        "preferredTranslationLanguage",
+        "translationStyle",
+        "theme",
+        "fontSize",
+        "lineHeight",
+        "paragraphSpacing",
+        "scrollBehavior",
+        "autoResumeScroll",
+        "autoScrollSpeed",
+        "readingStyle",
+        "readingWidth",
+        "fontFamily",
+        "defaultDisplayMode",
+        "activeProviderId",
+        "showGlossaryHints",
+        "completedChapterKeys",
+        "activeDates",
+        "currentStreak",
+        "longestStreak",
+        "lastActiveDate",
+        "unlockedBadgeDates",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Approved administrator or publisher record managed by owner and approved admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin", "moderator", "publisher", "translator"]
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "UserCoinWallet": {
+      "title": "UserCoinWallet",
+      "description": "Legacy/read-only coin wallet metadata; wallet mutations are enforced strictly on the Express backend with an append-only ledger.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "goldCoins": {
+          "type": "integer"
+        },
+        "silverCoins": {
+          "type": "integer"
+        },
+        "lifetimeGoldPurchased": {
+          "type": "integer"
+        },
+        "lifetimeSilverEarned": {
+          "type": "integer"
+        },
+        "totalSilverConverted": {
+          "type": "integer"
+        },
+        "paidTier": {
+          "type": "string",
+          "enum": ["free", "supporter", "scholar", "patron"]
+        },
+        "lastGoalResetDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "claimedDailyGoals": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "goldCoins",
+        "silverCoins",
+        "lifetimeGoldPurchased",
+        "lifetimeSilverEarned",
+        "totalSilverConverted",
+        "paidTier",
+        "lastGoalResetDate",
+        "claimedDailyGoals",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPublicProfile"
+      },
+      "description": "User-scoped profile metadata and reading status summary."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateProfile"
+      },
+      "description": "Isolated user PII metadata (email, email verification state)."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": {
+        "$ref": "#/entities/UserBookmark"
+      },
+      "description": "User-scoped exact reading-position bookmarks."
+    },
+    "/users/{userId}/readingState/{bookId}": {
+      "schema": {
+        "$ref": "#/entities/UserReadingState"
+      },
+      "description": "User-scoped per-book automatic reading progress."
+    },
+    "/users/{userId}/preferences/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "User-scoped personal reading preferences and milestone statistics."
+    },
+    "/users/{userId}/wallet/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserCoinWallet"
+      },
+      "description": "Locked from client writes; read/delete only (authoritative coin balances live in server ledger)."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Approved administrator and staff records."
+    }
+  }
+}

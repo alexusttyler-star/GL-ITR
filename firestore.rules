@@ -1,0 +1,521 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && (request.auth.token.email == 'Alexus.T.Tyler@gmail.com'
+          || request.auth.token.email == 'alexus.t.tyler@gmail.com');
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'photoURL',
+          'providerId',
+          'profileStatusTitle',
+          'profileStatusLevel',
+          'chaptersCompleted',
+          'currentStreak',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'providerId',
+          'profileStatusTitle',
+          'profileStatusLevel',
+          'chaptersCompleted',
+          'currentStreak',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 64
+        && data.profileStatusTitle is string && data.profileStatusTitle.size() >= 1 && data.profileStatusTitle.size() <= 80
+        && data.profileStatusLevel is int && data.profileStatusLevel >= 1 && data.profileStatusLevel <= 20
+        && data.chaptersCompleted is int && data.chaptersCompleted >= 0 && data.chaptersCompleted <= 100000
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'emailVerified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'emailVerified', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string && data.email.size() <= 254
+        && data.emailVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'bookId',
+          'bookTitle',
+          'chapterId',
+          'chapterNumber',
+          'chapterTitle',
+          'paragraphId',
+          'paragraphIndex',
+          'paragraphOffsetRatio',
+          'scrollY',
+          'scrollRatio',
+          'title',
+          'excerpt',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'bookId',
+          'bookTitle',
+          'chapterId',
+          'chapterNumber',
+          'chapterTitle',
+          'paragraphId',
+          'paragraphIndex',
+          'paragraphOffsetRatio',
+          'scrollY',
+          'scrollRatio',
+          'title',
+          'excerpt',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == bookmarkId
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidId(data.bookId)
+        && data.bookTitle is string && data.bookTitle.size() <= 200
+        && isValidId(data.chapterId)
+        && data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 10000
+        && data.chapterTitle is string && data.chapterTitle.size() <= 200
+        && data.paragraphId is string && data.paragraphId.size() <= 128
+        && data.paragraphIndex is int && data.paragraphIndex >= 0 && data.paragraphIndex <= 100000
+        && data.paragraphOffsetRatio is number && data.paragraphOffsetRatio >= 0 && data.paragraphOffsetRatio <= 1
+        && data.scrollY is number && data.scrollY >= 0 && data.scrollY <= 10000000
+        && data.scrollRatio is number && data.scrollRatio >= 0 && data.scrollRatio <= 1
+        && data.title is string && data.title.size() <= 200
+        && data.excerpt is string && data.excerpt.size() <= 500
+        && data.note is string && data.note.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserReadingState(data, userId, bookId) {
+      return data.keys().hasAll([
+          'uid',
+          'bookId',
+          'chapterId',
+          'chapterNumber',
+          'paragraphIndex',
+          'percentComplete',
+          'lastReadAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'bookId',
+          'chapterId',
+          'chapterNumber',
+          'paragraphIndex',
+          'percentComplete',
+          'lastReadAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidId(data.bookId)
+        && data.bookId == bookId
+        && isValidId(data.chapterId)
+        && data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 10000
+        && data.paragraphIndex is int && data.paragraphIndex >= 0 && data.paragraphIndex <= 100000
+        && data.percentComplete is number && data.percentComplete >= 0 && data.percentComplete <= 100
+        && data.lastReadAt is string && data.lastReadAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'preferredReadingLanguage',
+          'preferredTranslationLanguage',
+          'translationStyle',
+          'theme',
+          'fontSize',
+          'lineHeight',
+          'paragraphSpacing',
+          'scrollBehavior',
+          'autoResumeScroll',
+          'autoScrollSpeed',
+          'readingStyle',
+          'readingWidth',
+          'fontFamily',
+          'defaultDisplayMode',
+          'activeProviderId',
+          'showGlossaryHints',
+          'completedChapterKeys',
+          'activeDates',
+          'currentStreak',
+          'longestStreak',
+          'lastActiveDate',
+          'unlockedBadgeDates',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'preferredReadingLanguage',
+          'preferredTranslationLanguage',
+          'translationStyle',
+          'theme',
+          'fontSize',
+          'lineHeight',
+          'paragraphSpacing',
+          'scrollBehavior',
+          'autoResumeScroll',
+          'autoScrollSpeed',
+          'readingStyle',
+          'readingWidth',
+          'fontFamily',
+          'defaultDisplayMode',
+          'activeProviderId',
+          'showGlossaryHints',
+          'completedChapterKeys',
+          'activeDates',
+          'currentStreak',
+          'longestStreak',
+          'lastActiveDate',
+          'unlockedBadgeDates',
+          'readerLayoutMode',
+          'pageTurnDirection',
+          'textDirection',
+          'writingMode',
+          'accessibility',
+          'adultContentGate',
+          'disablePersonalization',
+          'hiddenTagIds',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.preferredReadingLanguage in ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'vi', 'id', 'ms', 'th', 'hi', 'ta', 'bn', 'sa', 'tl', 'fa', 'tr', 'ar', 'yo', 'ha', 'tw', 'kk', 'mn', 'zu', 'sn', 'pl', 'uk', 'my', 'bo', 'ne', 'dz', 'am', 'so', 'om']
+        && data.preferredTranslationLanguage in ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'vi', 'id', 'ms', 'th', 'hi', 'ta', 'bn', 'sa', 'tl', 'fa', 'tr', 'ar', 'yo', 'ha', 'tw', 'kk', 'mn', 'zu', 'sn', 'pl', 'uk', 'my', 'bo', 'ne', 'dz', 'am', 'so', 'om']
+        && data.translationStyle in ['natural', 'literary', 'literal', 'concise']
+        && data.theme in ['light', 'sepia', 'dark']
+        && data.fontSize is int && data.fontSize >= 15 && data.fontSize <= 26
+        && data.lineHeight is number && data.lineHeight >= 1.2 && data.lineHeight <= 2.6
+        && data.paragraphSpacing in ['compact', 'comfortable', 'relaxed']
+        && data.scrollBehavior in ['smooth', 'instant']
+        && data.autoResumeScroll is bool
+        && data.autoScrollSpeed in ['off', 'slow', 'medium', 'fast']
+        && data.readingStyle in ['vertical', 'infinite-scroll', 'ltr', 'rtl', 'bottom-to-top']
+        && data.readingWidth in ['narrow', 'standard', 'wide']
+        && data.fontFamily in ['serif', 'sans']
+        && data.defaultDisplayMode in ['original', 'side-by-side', 'bilingual', 'original-above', 'translation-above', 'translated']
+        && data.activeProviderId is string && data.activeProviderId.size() >= 1 && data.activeProviderId.size() <= 64
+        && data.showGlossaryHints is bool
+        && data.completedChapterKeys is list && data.completedChapterKeys.size() <= 500
+        && (data.completedChapterKeys.size() == 0 || (data.completedChapterKeys[0] is string && data.completedChapterKeys[0].size() <= 160))
+        && data.activeDates is list && data.activeDates.size() <= 500
+        && (data.activeDates.size() == 0 || (data.activeDates[0] is string && data.activeDates[0].size() <= 32))
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 100000
+        && data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 100000
+        && data.lastActiveDate is string && data.lastActiveDate.size() <= 32
+        && data.unlockedBadgeDates is map && data.unlockedBadgeDates.keys().size() <= 50
+        && (!('readerLayoutMode' in data) || data.readerLayoutMode in ['scroll', 'paginated'])
+        && (!('pageTurnDirection' in data) || data.pageTurnDirection in ['ltr', 'rtl', 'bottom-to-top'])
+        && (!('textDirection' in data) || data.textDirection in ['auto', 'ltr', 'rtl'])
+        && (!('writingMode' in data) || data.writingMode in ['horizontal-tb', 'vertical-rl'])
+        && (!('accessibility' in data) || (data.accessibility is map && data.accessibility.keys().size() <= 40))
+        && (!('adultContentGate' in data) || (data.adultContentGate is map && data.adultContentGate.keys().size() <= 10))
+        && (!('disablePersonalization' in data) || data.disablePersonalization is bool)
+        && (!('hiddenTagIds' in data) || (data.hiddenTagIds is list && data.hiddenTagIds.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'addedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'addedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['owner', 'admin', 'moderator', 'publisher', 'translator']
+        && isValidId(data.addedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().profileStatusLevel == 1
+        && incoming().chaptersCompleted == 0
+        && incoming().currentStreak == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().chaptersCompleted >= existing().chaptersCompleted
+        && incoming().chaptersCompleted <= existing().chaptersCompleted + 50
+        && incoming().profileStatusLevel <= existing().profileStatusLevel + 5
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'photoURL',
+          'providerId',
+          'profileStatusTitle',
+          'profileStatusLevel',
+          'chaptersCompleted',
+          'currentStreak',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && docId == 'info'
+          && isVerifiedOwner(userId)
+          && isValidUserPrivateProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'info'
+          && isVerifiedOwner(userId)
+          && isValidUserPrivateProfile(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'emailVerified',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && docId == 'info' && isVerifiedOwner(userId);
+      }
+
+      // User-scoped exact-position bookmarks
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isVerifiedOwner(userId)
+          && isValidUserBookmark(incoming(), userId, bookmarkId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isVerifiedOwner(userId)
+          && isValidUserBookmark(incoming(), userId, bookmarkId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().bookId == existing().bookId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'note',
+            'paragraphOffsetRatio',
+            'scrollY',
+            'scrollRatio',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isVerifiedOwner(userId);
+      }
+
+      // User-scoped per-book reading progress
+      match /readingState/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookId)
+          && isVerifiedOwner(userId)
+          && isValidUserReadingState(incoming(), userId, bookId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(bookId)
+          && isVerifiedOwner(userId)
+          && isValidUserReadingState(incoming(), userId, bookId)
+          && incoming().uid == existing().uid
+          && incoming().bookId == existing().bookId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'chapterId',
+            'chapterNumber',
+            'paragraphIndex',
+            'percentComplete',
+            'lastReadAt',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(bookId) && isVerifiedOwner(userId);
+      }
+
+      // User-scoped reading preferences & milestone tracking stats
+      match /preferences/{docId} {
+        allow get: if isValidId(userId) && docId == 'main' && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && docId == 'main'
+          && isVerifiedOwner(userId)
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'main'
+          && isVerifiedOwner(userId)
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'preferredReadingLanguage',
+            'preferredTranslationLanguage',
+            'translationStyle',
+            'theme',
+            'fontSize',
+            'lineHeight',
+            'paragraphSpacing',
+            'scrollBehavior',
+            'autoResumeScroll',
+            'autoScrollSpeed',
+            'readingStyle',
+            'readingWidth',
+            'fontFamily',
+            'defaultDisplayMode',
+            'activeProviderId',
+            'showGlossaryHints',
+            'completedChapterKeys',
+            'activeDates',
+            'currentStreak',
+            'longestStreak',
+            'lastActiveDate',
+            'unlockedBadgeDates',
+            'readerLayoutMode',
+            'pageTurnDirection',
+            'textDirection',
+            'writingMode',
+            'accessibility',
+            'adultContentGate',
+            'disablePersonalization',
+            'hiddenTagIds',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && docId == 'main' && isVerifiedOwner(userId);
+      }
+
+      // Wallet writes are strictly forbidden from clients (server-authoritative ledger only).
+      // Owner/admin can read legacy docs and verified owner can delete during account erasure.
+      match /wallet/{docId} {
+        allow get: if isValidId(userId) && docId == 'main' && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create, update: if false;
+        allow delete: if isValidId(userId) && docId == 'main' && isVerifiedOwner(userId);
+      }
+    }
+
+    // Approved administrator & staff records
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'role',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(adminUid) && isAdmin() && existing().role != 'owner';
+    }
+  }
+}
