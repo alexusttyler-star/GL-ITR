@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseRssOrAtomFeed } from './sourcesRss';
 
-test('RSS parsing stores bounded metadata and ignores full-content chapter fields', () => {
+test('RSS parsing stores bibliographic metadata and omits description and full-content fields', () => {
   const xml =
     '<rss><channel><item>' +
     '<title>Volume One Release</title>' +
@@ -16,12 +16,13 @@ test('RSS parsing stores bounded metadata and ignores full-content chapter field
   const [item] = parseRssOrAtomFeed(xml, 'https://feed.example.org/releases.xml');
   assert.equal(item.title, 'Volume One Release');
   assert.equal(item.link, 'https://feed.example.org/series/volume-one');
-  assert.equal(item.summary, 'An official catalog synopsis.');
+  assert.equal(item.summary, '');
   assert.equal(item.publishedAt, '');
+  assert.equal(item.summary.includes('An official catalog synopsis.'), false);
   assert.equal(item.summary.includes('CHAPTER_SECRET'), false);
 });
 
-test('Atom parsing chooses the alternate catalog link and ignores content bodies', () => {
+test('Atom parsing chooses the alternate catalog link and omits summary and content bodies', () => {
   const xml =
     '<feed><entry>' +
     '<id>release-2</id>' +
@@ -36,8 +37,9 @@ test('Atom parsing chooses the alternate catalog link and ignores content bodies
   const [item] = parseRssOrAtomFeed(xml, 'https://feed.example.org/releases.xml');
   assert.equal(item.title, 'Volume Two Release');
   assert.equal(item.link, 'https://feed.example.org/series/volume-two');
-  assert.equal(item.summary, 'Short catalog metadata.');
+  assert.equal(item.summary, '');
   assert.equal(item.publishedAt, '');
+  assert.equal(item.summary.includes('Short catalog metadata.'), false);
   assert.equal(item.summary.includes('CHAPTER_SECRET'), false);
 });
 

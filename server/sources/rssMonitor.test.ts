@@ -25,8 +25,18 @@ function fakeRepository(sources: GlobalSourceRecord[]) {
 
 test('RSS metadata polling requires an enabled, authorized RSS or Atom source with explicit permissions', () => {
   const defaults = createDefaultGlobalSources(NOW);
-  assert.equal(canPollGlobalSourceMetadata(defaults[0]).allowed, true);
+  assert.equal(canPollGlobalSourceMetadata(defaults[0]).allowed, false);
   assert.equal(canPollGlobalSourceMetadata(defaults[3]).allowed, false);
+  assert.ok(
+    defaults.slice(0, 3).every(
+      (source) =>
+        source.permissionStatus === 'pending-review' &&
+        source.permissionMode === 'catalog-only' &&
+        source.permittedOperations.includes('outbound-link') &&
+        !source.permittedOperations.includes('rss-monitor') &&
+        !source.permittedOperations.includes('chapter-translation')
+    )
+  );
   assert.equal(
     canPollGlobalSourceMetadata({ ...defaults[0], isEnabled: false }).allowed,
     false
@@ -68,6 +78,9 @@ test('authorized RSS polling records only bounded metadata from the feed', async
   const source = {
     ...createDefaultGlobalSources(NOW)[0],
     feedOrApiUrl: 'https://feed.example.org/releases.xml',
+    permissionStatus: 'authorized' as const,
+    permissionMode: 'authorized-updates' as const,
+    permittedOperations: ['metadata', 'rss-monitor'],
   };
   const { repo, recorded } = fakeRepository([source]);
   let policy: SafeTextFetchPolicy | undefined;
@@ -80,7 +93,7 @@ test('authorized RSS polling records only bounded metadata from the feed', async
       text:
         '<rss><channel><item><title>Volume Three</title>' +
         '<link>https://publisher.example.org/volume-three</link>' +
-        '<description>Short catalog summary.</description>' +
+        '<description>Short catalog summary with excerpt-like text.</description>' +
         '<content:encoded>CHAPTER_SECRET complete chapter</content:encoded>' +
         '</item></channel></rss>',
       contentType: 'application/rss+xml',
@@ -98,7 +111,7 @@ test('authorized RSS polling records only bounded metadata from the feed', async
       guid: 'https://publisher.example.org/volume-three',
       title: 'Volume Three',
       link: 'https://publisher.example.org/volume-three',
-      summary: 'Short catalog summary.',
+      summary: '',
       publishedAt: '',
     },
   ]);

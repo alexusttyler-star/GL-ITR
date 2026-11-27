@@ -49,7 +49,7 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
   return [
     {
       id: 'src-project-gutenberg',
-      name: 'Project Gutenberg Public Domain',
+      name: 'Project Gutenberg Catalog (Work Rights Vary)',
       canonicalUrl: 'https://www.gutenberg.org',
       continentRegion: 'North America & Global',
       country: 'United States',
@@ -58,11 +58,11 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       category: 'Historical & Philosophy',
       feedOrApiUrl: 'https://www.gutenberg.org/cache/epub/feeds/today.rss',
       sourceType: 'rss',
-      rightsHolder: 'Public Domain Works',
-      licenseReference: 'PD-US-GLOBAL Public Domain Heritage',
-      permissionStatus: 'authorized',
-      permissionMode: 'licensed-translation',
-      permittedOperations: ['metadata', 'rss-monitor', 'chapter-translation'],
+      rightsHolder: 'Varies by work',
+      licenseReference: 'Work-level public-domain or license verification required',
+      permissionStatus: 'pending-review',
+      permissionMode: 'catalog-only',
+      permittedOperations: ['metadata', 'outbound-link'],
       lastCheckedAt: nowIso,
       avgResponseMs: 240,
       successRatePct: 99,
@@ -73,14 +73,14 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       pollIntervalMinutes: 360,
       isEnabled: true,
       healthStatus: 'healthy',
-      description: 'Verified public-domain classic literature archive eligible for full translation.',
-      notes: 'Public-domain verified.',
+      description: 'Official literature catalog; review source and work-level terms before ingestion.',
+      notes: 'Catalog and outbound links only until rights and source terms are documented.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
     {
       id: 'src-aozora-bunko',
-      name: 'Aozora Bunko Digital Library',
+      name: 'Aozora Bunko Literary Catalog (Work Rights Vary)',
       canonicalUrl: 'https://www.aozora.gr.jp',
       continentRegion: 'East Asia',
       country: 'Japan',
@@ -89,11 +89,11 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       category: 'Historical & Philosophy',
       feedOrApiUrl: 'https://www.aozora.gr.jp/index_pages/whatsnew.rdf',
       sourceType: 'rss',
-      rightsHolder: 'Aozora Bunko Public Domain Archive',
-      licenseReference: 'JP-PD-1970+ Public Domain Registry',
-      permissionStatus: 'authorized',
-      permissionMode: 'licensed-translation',
-      permittedOperations: ['metadata', 'rss-monitor', 'chapter-translation'],
+      rightsHolder: 'Varies by work',
+      licenseReference: 'Work-level public-domain or license verification required',
+      permissionStatus: 'pending-review',
+      permissionMode: 'catalog-only',
+      permittedOperations: ['metadata', 'outbound-link'],
       lastCheckedAt: nowIso,
       avgResponseMs: 310,
       successRatePct: 98,
@@ -104,14 +104,14 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       pollIntervalMinutes: 360,
       isEnabled: true,
       healthStatus: 'healthy',
-      description: 'Japanese public-domain literary digital library and classic short works.',
-      notes: 'Only select PD-verified works.',
+      description: 'Official Japanese literature catalog; review source and work-level terms before ingestion.',
+      notes: 'Catalog and outbound links only until rights and source terms are documented.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
     {
       id: 'src-wikisource-zh',
-      name: 'Chinese Wikisource Classical Texts',
+      name: 'Chinese Wikisource Catalog (Work Licenses Vary)',
       canonicalUrl: 'https://zh.wikisource.org',
       continentRegion: 'East Asia',
       country: 'Global Chinese Heritage',
@@ -120,11 +120,11 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       category: 'Historical & Philosophy',
       feedOrApiUrl: 'https://zh.wikisource.org/w/api.php?action=feedrecentchanges&feedformat=atom',
       sourceType: 'atom',
-      rightsHolder: 'Wikimedia Foundation / Public Domain',
-      licenseReference: 'CC-BY-SA-4.0 / Ancient Public Domain',
-      permissionStatus: 'authorized',
-      permissionMode: 'authorized-updates',
-      permittedOperations: ['metadata', 'rss-monitor'],
+      rightsHolder: 'Wikimedia contributors; varies by work',
+      licenseReference: 'Work-level license and attribution verification required',
+      permissionStatus: 'pending-review',
+      permissionMode: 'catalog-only',
+      permittedOperations: ['metadata', 'outbound-link'],
       lastCheckedAt: nowIso,
       avgResponseMs: 195,
       successRatePct: 100,
@@ -135,8 +135,8 @@ export function createDefaultGlobalSources(nowIso = '2026-11-15T10:00:00.000Z'):
       pollIntervalMinutes: 240,
       isEnabled: true,
       healthStatus: 'healthy',
-      description: 'Open collaborative repository of classical Chinese texts and historical annals.',
-      notes: 'Authorized update metadata checks.',
+      description: 'Open catalog of classical texts; review each work license and attribution before ingestion.',
+      notes: 'Catalog and outbound links only until source terms and work-level rights are documented.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
@@ -262,16 +262,15 @@ export function parseRssOrAtomFeed(xmlText: string, baseUrl?: string): ParsedFee
     const title = extractXmlTag(raw, 'title').slice(0, 300);
     const link = safeFeedItemLink(extractXmlTag(raw, 'link'), baseUrl).slice(0, 2048);
     const guid = (extractXmlTag(raw, 'guid') || link || title).slice(0, 512);
-    // A description is a short bibliographic synopsis. Full-content extensions
-    // such as content:encoded are intentionally ignored.
-    const summary = extractXmlTag(raw, 'description').slice(0, 360);
+    // Feed descriptions may contain excerpts or full chapters. Keep this queue
+    // strictly bibliographic and leave the compatibility summary field empty.
     const pubDate = extractXmlTag(raw, 'pubDate') || extractXmlTag(raw, 'dc:date');
     if (title || link) {
       items.push({
         guid,
         title: title || 'Untitled Update',
         link,
-        summary,
+        summary: '',
         publishedAt: safePublishedAt(pubDate),
       });
     }
@@ -285,15 +284,15 @@ export function parseRssOrAtomFeed(xmlText: string, baseUrl?: string): ParsedFee
     const rawLink = readAtomAlternateLink(raw) || extractXmlTag(raw, 'link');
     const link = safeFeedItemLink(decodeXmlEntities(rawLink), baseUrl).slice(0, 2048);
     const guid = (extractXmlTag(raw, 'id') || link || title).slice(0, 512);
-    // Atom <content> may contain a complete chapter; only the summary field is read.
-    const summary = extractXmlTag(raw, 'summary').slice(0, 360);
+    // Atom summaries/content can reproduce protected text; retain bibliographic
+    // fields only and leave the compatibility summary field empty.
     const updated = extractXmlTag(raw, 'updated') || extractXmlTag(raw, 'published');
     if (title || link) {
       items.push({
         guid,
         title: title || 'Untitled Atom Entry',
         link,
-        summary,
+        summary: '',
         publishedAt: safePublishedAt(updated),
       });
     }

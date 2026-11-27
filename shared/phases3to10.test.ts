@@ -268,7 +268,7 @@ test('Phase 6: parseRssOrAtomFeed parses both RSS and Atom XML and filterNewFeed
   const rssItems = parseRssOrAtomFeed(rssXml);
   assert.equal(rssItems.length, 2);
   assert.equal(rssItems[0].title, 'Chapter 10: Lanterns');
-  assert.equal(rssItems[0].summary, 'Brief & clean summary.');
+  assert.equal(rssItems[0].summary, '');
 
   const atomXml = `<?xml version="1.0"?>
     <feed xmlns="http://www.w3.org/2005/Atom">

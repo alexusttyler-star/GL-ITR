@@ -428,6 +428,8 @@ test('Phases 5–7 APIs: Global Source Directory, RSS licensing guard (403 on ca
     const licQueueItem = rssStateRes.data.reviewQueue.find(
       (q: { sourceId: string }) => q.sourceId === licensedSrc.id
     );
+    assert.equal(catQueueItem.summary, '');
+    assert.equal(licQueueItem.summary, '');
 
     // Queueing catalog-only item for translation MUST fail with 403
     const blockedQueue = await reqJson(ctx.baseUrl, `/api/admin/rss/review/${catQueueItem.id}`, {
@@ -445,6 +447,14 @@ test('Phases 5–7 APIs: Global Source Directory, RSS licensing guard (403 on ca
     });
     assert.equal(allowedQueue.status, 200);
     assert.equal(allowedQueue.data.createdRequest.title, 'Public Domain Folio III');
+    assert.equal(
+      allowedQueue.data.createdRequest.sourceChapters[0].rawText,
+      'Catalog link only: https://open-classic.example.org/folio-3'
+    );
+    assert.doesNotMatch(
+      allowedQueue.data.createdRequest.summary,
+      /Authorized public domain text excerpt ready for translation queue/
+    );
 
     // Public reader directory returns sanitized records without notes/licenseReference/feedOrApiUrl
     const publicDirRes = await reqJson(ctx.baseUrl, '/api/sources/directory?language=fr', {});
