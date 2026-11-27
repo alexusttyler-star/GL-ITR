@@ -264,7 +264,16 @@ test('filterAndSortCatalog filters cleanly by WorkFormat and expanded Webnovel/C
     authorizationNote: 'Authorized',
     synopsis: 'Tower hunter regression story.',
     chapterCount: 12,
+    totalWords: 1200,
+    chaptersMeta: Array.from({ length: 12 }, (_, index) => ({
+      id: `c${index + 1}`,
+      chapterNumber: index + 1,
+      title: `Chapter ${index + 1}`,
+      wordCount: 100,
+    })),
     progress: { chapterId: 'c1', chapterNumber: 1, paragraphIndex: 0, percentComplete: 0, lastReadAt: now },
+    createdAt: now,
+    updatedAt: now,
   });
 
   const sample: BookSummary[] = [
