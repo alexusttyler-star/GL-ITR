@@ -1,3 +1,7 @@
+## Current visual direction (latest owner decision)
+
+The accepted target is a **literary aesthetic with dense-but-readable information density that preserves GL:ITR's existing layout and navigation**. Read `docs/GLITR_LAYOUT_PRESERVING_VISUAL_UPGRADE.md` first, then use `docs/GLITR_AI_STUDIO_VISUAL_UPGRADE_PROMPT.md` in Google AI Studio. These documents supersede earlier experimental layouts where they conflict. Do not build the rejected full-width hero / sidebar dashboard.
+
 # GL:ITR — Google AI Studio Start Here
 
 The GL:ITR redesign instructions are stored in this repository.
