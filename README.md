@@ -1,3 +1,5 @@
+> **GL:ITR redesign / Google AI Studio:** Start with [AI_STUDIO_START_HERE.md](AI_STUDIO_START_HERE.md). The full brief is in [docs/](docs/).
+
 # Global Library: International Translation Reader (GL:ITR)
 
 A multilingual AI-assisted novel reading web application built with **React**, **TypeScript**, **Tailwind CSS v4**, and a **Node.js / Express** backend. GL:ITR keeps the reading interface decoupled from the translation engine, pre-translates books in the background, supports personal and community glossaries via hover/selection popovers, and automatically tracks reading progress for seamless auto-resume.
