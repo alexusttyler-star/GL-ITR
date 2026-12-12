@@ -1,3 +1,7 @@
+## Current owner-approved design direction
+
+The target is a noticeable **premium modern reading-app redesign**, inspired by Webnovel/Audible-quality UI and the uploaded Alandal reference: near-black/plum surfaces, rose/coral actions, vivid cover-led cards, and simple navigation. See [the current visual direction](docs/GLITR_PREMIUM_READING_APP_DESIGN.md) and [the implementation prompt](docs/GLITR_PREMIUM_UI_APPLY_PROMPT.md). These supersede earlier understated blue/gray editorial mockups. Do not build a generic dashboard or giant cinematic hero.
+
 ## Current visual direction (latest owner decision)
 
 The accepted target is a **literary aesthetic with dense-but-readable information density that preserves GL:ITR's existing layout and navigation**. Read `docs/GLITR_LAYOUT_PRESERVING_VISUAL_UPGRADE.md` first, then use `docs/GLITR_AI_STUDIO_VISUAL_UPGRADE_PROMPT.md` in Google AI Studio. These documents supersede earlier experimental layouts where they conflict. Do not build the rejected full-width hero / sidebar dashboard.
